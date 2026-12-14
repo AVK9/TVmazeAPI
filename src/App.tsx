@@ -1,0 +1,94 @@
+import { useMemo } from 'react';
+import { getShows } from './api/tvmaze';
+import { useAsync } from './hooks/useAsync';
+import { useFavorites } from './hooks/useFavorites';
+import { FavoritesProvider } from './context/FavoritesContext';
+import type { Show } from './types/tvmaze';
+import ShowSection from './components/ShowSection';
+import Sidebar from './components/Sidebar';
+import Loader from './components/Loader';
+import ErrorMessage from './components/ErrorMessage';
+
+const MAX_GENRE_GROUPS = 4;
+
+/** Pick the most common genres across the catalog. */
+function topGenres(shows: Show[], limit: number): string[] {
+  const counts = new Map<string, number>();
+  for (const show of shows) {
+    for (const genre of show.genres) {
+      counts.set(genre, (counts.get(genre) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([genre]) => genre);
+}
+
+function Catalog() {
+  const { data: shows, loading, error } = useAsync(() => getShows(0), []);
+  const { favorites } = useFavorites();
+
+  const popular = useMemo(
+    () => (shows ? [...shows].sort((a, b) => b.weight - a.weight) : []),
+    [shows],
+  );
+
+  const fresh = useMemo(
+    () =>
+      shows
+        ? shows
+            .filter((s) => s.premiered)
+            .sort((a, b) => (b.premiered ?? '').localeCompare(a.premiered ?? ''))
+        : [],
+    [shows],
+  );
+
+  const genreGroups = useMemo(() => {
+    if (!shows) return [];
+    return topGenres(shows, MAX_GENRE_GROUPS).map((genre) => ({
+      genre,
+      shows: shows.filter((s) => s.genres.includes(genre)),
+    }));
+  }, [shows]);
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <header className="mb-8">
+        <h1 className="text-2xl font-black tracking-tight text-slate-50 sm:text-3xl">
+          TVmaze <span className="text-sky-400">Каталог серіалів</span>
+        </h1>
+      </header>
+
+      <div className="flex flex-col gap-8 lg:flex-row">
+        <main className="min-w-0 flex-1">
+          {loading && <Loader label="Завантаження серіалів…" />}
+          {error && <ErrorMessage message={error} />}
+
+          {shows && (
+            <>
+              {favorites.length > 0 && (
+                <ShowSection title="Улюблені" shows={favorites} />
+              )}
+              <ShowSection title="Популярні" shows={popular} />
+              <ShowSection title="Свіжі новинки" shows={fresh} />
+              {genreGroups.map(({ genre, shows: groupShows }) => (
+                <ShowSection key={genre} title={genre} shows={groupShows} />
+              ))}
+            </>
+          )}
+        </main>
+
+        <Sidebar />
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <FavoritesProvider>
+      <Catalog />
+    </FavoritesProvider>
+  );
+}
