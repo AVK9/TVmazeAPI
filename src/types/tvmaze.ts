@@ -52,6 +52,30 @@ export interface Show {
   updated: number;
 }
 
+// A /search/shows result: the matched show wrapped with a relevance score.
+export interface SearchShowResult {
+  score: number;
+  show: Show;
+}
+
+// A person (actor) as returned by /search/people.
+export interface Person {
+  id: number;
+  name: string;
+  image: ImageSet | null;
+}
+
+// A /search/people result: the matched person wrapped with a relevance score.
+export interface SearchPersonResult {
+  score: number;
+  person: Person;
+}
+
+// A /people/:id/castcredits item with ?embed=show carries the embedded show.
+export interface CastCredit {
+  _embedded?: { show?: Show };
+}
+
 // An item from /schedule carries episode fields plus the embedded show.
 export interface ScheduleItem {
   id: number;

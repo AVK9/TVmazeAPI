@@ -1,9 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 interface AsyncState<T> {
   data: T | null;
   loading: boolean;
   error: string | null;
+}
+
+/** Shallow, order-sensitive compare of two dependency arrays. */
+function depsEqual(a: unknown[], b: unknown[]): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (!Object.is(a[i], b[i])) return false;
+  }
+  return true;
 }
 
 /**
@@ -20,9 +29,19 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []): AsyncSt
     error: null,
   });
 
+  // Reset to the loading state synchronously when deps change, so the previous
+  // run's data (or empty state) never paints for one frame before the effect
+  // below re-runs. Guarded against re-render loops by the state check.
+  const depsRef = useRef<unknown[] | null>(null);
+  if (depsRef.current === null || !depsEqual(depsRef.current, deps)) {
+    depsRef.current = deps;
+    if (!state.loading || state.data !== null || state.error !== null) {
+      setState({ data: null, loading: true, error: null });
+    }
+  }
+
   useEffect(() => {
     let active = true;
-    setState({ data: null, loading: true, error: null });
     fn()
       .then((data) => {
         if (active) setState({ data, loading: false, error: null });

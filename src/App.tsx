@@ -1,13 +1,17 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getShows } from './api/tvmaze';
 import { useAsync } from './hooks/useAsync';
 import { useFavorites } from './hooks/useFavorites';
 import { FavoritesProvider } from './context/FavoritesContext';
+import { ThemeProvider } from './context/ThemeContext';
 import type { Show } from './types/tvmaze';
 import ShowSection from './components/ShowSection';
 import Sidebar from './components/Sidebar';
 import Loader from './components/Loader';
 import ErrorMessage from './components/ErrorMessage';
+import SearchBar, { type SearchMode } from './components/SearchBar';
+import SearchResults from './components/SearchResults';
+import ThemeToggle from './components/ThemeToggle';
 
 const MAX_GENRE_GROUPS = 4;
 
@@ -28,6 +32,22 @@ function topGenres(shows: Show[], limit: number): string[] {
 function Catalog() {
   const { data: shows, loading, error } = useAsync(() => getShows(0), []);
   const { favorites } = useFavorites();
+
+  const [mode, setMode] = useState<SearchMode>('name');
+  const [input, setInput] = useState('');
+  const [query, setQuery] = useState('');
+
+  // Debounce the typed input into the committed query (~400 ms).
+  // An empty field restores the catalog immediately, with no debounce wait.
+  useEffect(() => {
+    const trimmed = input.trim();
+    if (!trimmed) {
+      setQuery('');
+      return;
+    }
+    const id = setTimeout(() => setQuery(trimmed), 400);
+    return () => clearTimeout(id);
+  }, [input]);
 
   const popular = useMemo(
     () => (shows ? [...shows].sort((a, b) => b.weight - a.weight) : []),
@@ -54,27 +74,44 @@ function Catalog() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <header className="mb-8">
-        <h1 className="text-2xl font-black tracking-tight text-slate-50 sm:text-3xl">
-          TVmaze <span className="text-sky-400">Каталог серіалів</span>
+      <header className="mb-6 flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-black tracking-tight text-fg sm:text-3xl">
+          TVmaze <span className="text-accent">Каталог серіалів</span>
         </h1>
+        <ThemeToggle />
       </header>
+
+      <div className="mb-8">
+        <SearchBar
+          value={input}
+          onChange={setInput}
+          mode={mode}
+          onModeChange={setMode}
+          onSubmit={() => setQuery(input.trim())}
+        />
+      </div>
 
       <div className="flex flex-col gap-8 lg:flex-row">
         <main className="min-w-0 flex-1">
-          {loading && <Loader label="Завантаження серіалів…" />}
-          {error && <ErrorMessage message={error} />}
-
-          {shows && (
+          {query ? (
+            <SearchResults query={query} mode={mode} />
+          ) : (
             <>
-              {favorites.length > 0 && (
-                <ShowSection title="Улюблені" shows={favorites} />
+              {loading && <Loader label="Завантаження серіалів…" />}
+              {error && <ErrorMessage message={error} />}
+
+              {shows && (
+                <>
+                  {favorites.length > 0 && (
+                    <ShowSection title="Улюблені" shows={favorites} />
+                  )}
+                  <ShowSection title="Популярні" shows={popular} />
+                  <ShowSection title="Свіжі новинки" shows={fresh} />
+                  {genreGroups.map(({ genre, shows: groupShows }) => (
+                    <ShowSection key={genre} title={genre} shows={groupShows} />
+                  ))}
+                </>
               )}
-              <ShowSection title="Популярні" shows={popular} />
-              <ShowSection title="Свіжі новинки" shows={fresh} />
-              {genreGroups.map(({ genre, shows: groupShows }) => (
-                <ShowSection key={genre} title={genre} shows={groupShows} />
-              ))}
             </>
           )}
         </main>
@@ -87,8 +124,10 @@ function Catalog() {
 
 export default function App() {
   return (
-    <FavoritesProvider>
-      <Catalog />
-    </FavoritesProvider>
+    <ThemeProvider>
+      <FavoritesProvider>
+        <Catalog />
+      </FavoritesProvider>
+    </ThemeProvider>
   );
 }
