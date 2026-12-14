@@ -4,6 +4,10 @@ import type {
   SearchShowResult,
   SearchPersonResult,
   CastCredit,
+  ShowDetails,
+  ShowImage,
+  Aka,
+  ShowDetailsBundle,
 } from '../types/tvmaze';
 
 const BASE = 'https://api.tvmaze.com';
@@ -33,6 +37,60 @@ export function getShows(page = 0): Promise<Show[]> {
 /** A single show by id. */
 export function getShowById(id: number): Promise<Show> {
   return request<Show>(`/shows/${id}`);
+}
+
+/**
+ * Full show details in one call. Multiple embeds require the repeated
+ * `embed[]=` array form; a comma-joined `embed=a,b` silently drops embeds.
+ */
+export function getShowDetails(id: number): Promise<ShowDetails> {
+  return request<ShowDetails>(
+    `/shows/${id}?embed[]=cast&embed[]=seasons&embed[]=episodes` +
+      `&embed[]=crew&embed[]=nextepisode&embed[]=previousepisode`,
+  );
+}
+
+/** All images for a show (posters, backgrounds). */
+export function getShowImages(id: number): Promise<ShowImage[]> {
+  return request<ShowImage[]>(`/shows/${id}/images`);
+}
+
+/** Alternate titles (akas) for a show. */
+export function getShowAkas(id: number): Promise<Aka[]> {
+  return request<Aka[]>(`/shows/${id}/akas`);
+}
+
+/**
+ * Details + images + akas in parallel. Only the main request is required: if it
+ * rejects, the error propagates (the modal shows it + a retry). Images and akas
+ * degrade to empty arrays when they fail, so a broken extra never blanks the
+ * modal. Mirrors the allSettled pattern in getRecentlyAdded.
+ */
+export async function getShowDetailsBundle(id: number): Promise<ShowDetailsBundle> {
+  const [mainRes, imagesRes, akasRes] = await Promise.allSettled([
+    getShowDetails(id),
+    getShowImages(id),
+    getShowAkas(id),
+  ]);
+
+  if (mainRes.status === 'rejected') {
+    throw mainRes.reason;
+  }
+
+  return {
+    show: mainRes.value,
+    images: imagesRes.status === 'fulfilled' ? imagesRes.value : [],
+    akas: akasRes.status === 'fulfilled' ? akasRes.value : [],
+  };
+}
+
+/**
+ * URL of the background banner from an images array, preferring the original
+ * resolution. Returns undefined when the show has no background image.
+ */
+export function pickBannerUrl(images: ShowImage[]): string | undefined {
+  const bg = images.find((img) => img.type === 'background');
+  return bg?.resolutions.original?.url ?? bg?.resolutions.medium?.url;
 }
 
 /** Search shows by title: /search/shows?q=. Returns scored, show-wrapped hits. */
