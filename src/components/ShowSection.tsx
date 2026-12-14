@@ -24,12 +24,12 @@ export default function ShowSection({ title, shows, emptyMessage }: ShowSectionP
   return (
     <section className="mb-10">
       <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-bold text-slate-100 sm:text-xl">{title}</h2>
-        <span className="text-xs text-slate-500">{shows.length}</span>
+        <h2 className="text-lg font-bold text-fg sm:text-xl">{title}</h2>
+        <span className="text-xs text-fg-subtle">{shows.length}</span>
       </div>
 
       {shows.length === 0 ? (
-        <p className="rounded-lg border border-slate-700/60 bg-slate-900/40 px-4 py-6 text-sm text-slate-500">
+        <p className="rounded-lg border border-border bg-surface/40 px-4 py-6 text-sm text-fg-subtle">
           {emptyMessage ?? 'Поки що порожньо.'}
         </p>
       ) : (
@@ -45,7 +45,7 @@ export default function ShowSection({ title, shows, emptyMessage }: ShowSectionP
               <button
                 type="button"
                 onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-                className="rounded-full border border-slate-600 bg-slate-800 px-6 py-2 text-sm font-medium text-slate-100 transition hover:border-sky-400 hover:text-sky-300"
+                className="rounded-full border border-border-strong bg-surface-muted px-6 py-2 text-sm font-medium text-fg transition hover:border-accent hover:text-accent"
               >
                 More shows
               </button>

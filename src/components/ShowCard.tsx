@@ -14,7 +14,7 @@ function Poster({ src, alt }: { src?: string; alt: string }) {
 
   if (!src || failed) {
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center bg-slate-800 text-slate-500">
+      <div className="flex h-full w-full flex-col items-center justify-center bg-surface-muted text-fg-subtle">
         <span className="text-4xl">🎬</span>
         <span className="mt-1 px-2 text-center text-xs">Немає постера</span>
       </div>
@@ -37,27 +37,27 @@ export default function ShowCard({ show }: { show: Show }) {
   const running = show.status === 'Running';
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-slate-700/60 bg-slate-900/60 shadow-sm transition hover:border-slate-600 hover:shadow-lg">
-      <div className="relative aspect-[2/3] w-full bg-slate-800">
+    <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface/60 shadow-sm transition hover:border-border-strong hover:shadow-lg">
+      <div className="relative aspect-[2/3] w-full bg-surface-muted">
         <Poster src={show.image?.medium} alt={`Постер: ${show.name}`} />
         <FavoriteButton show={show} />
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-3">
-        <h3 className="line-clamp-2 text-sm font-semibold text-slate-100" title={show.name}>
+        <h3 className="line-clamp-2 text-sm font-semibold text-fg" title={show.name}>
           {show.name}
         </h3>
 
-        <div className="flex items-center gap-2 text-xs text-amber-300">
+        <div className="flex items-center gap-2 text-xs text-rating">
           <span>{formatRating(show.rating.average, show.weight)}</span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-muted">
           <span>{getYear(show.premiered)}</span>
           <span>·</span>
           <span
             className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-              running ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-600/40 text-slate-300'
+              running ? 'bg-success/20 text-success' : 'bg-surface-muted text-fg-muted'
             }`}
           >
             {show.status}
@@ -69,7 +69,7 @@ export default function ShowCard({ show }: { show: Show }) {
             {show.genres.map((g) => (
               <span
                 key={g}
-                className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] text-sky-300"
+                className="rounded bg-accent/15 px-1.5 py-0.5 text-[10px] text-accent"
               >
                 {g}
               </span>
@@ -77,21 +77,21 @@ export default function ShowCard({ show }: { show: Show }) {
           </div>
         )}
 
-        <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px] text-slate-400">
-          <dt className="text-slate-500">Мова</dt>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[11px] text-fg-muted">
+          <dt className="text-fg-subtle">Мова</dt>
           <dd>{show.language ?? '—'}</dd>
-          <dt className="text-slate-500">Канал</dt>
+          <dt className="text-fg-subtle">Канал</dt>
           <dd className="truncate" title={getChannel(show)}>
             {getChannel(show)}
           </dd>
-          <dt className="text-slate-500">Серія</dt>
+          <dt className="text-fg-subtle">Серія</dt>
           <dd>{formatRuntime(show.runtime, show.averageRuntime)}</dd>
         </dl>
 
         {summary ? (
-          <p className="line-clamp-3 text-xs leading-relaxed text-slate-400">{summary}</p>
+          <p className="line-clamp-3 text-xs leading-relaxed text-fg-muted">{summary}</p>
         ) : (
-          <p className="text-xs italic text-slate-600">Опис відсутній.</p>
+          <p className="text-xs italic text-fg-subtle">Опис відсутній.</p>
         )}
       </div>
     </article>

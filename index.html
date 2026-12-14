@@ -5,6 +5,27 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TVmaze — Каталог серіалів</title>
+    <script>
+      // Apply the saved theme before React renders, to avoid a flash of the wrong theme.
+      // Must mirror src/context/ThemeContext.tsx (key 'tv-theme', light/dark/system);
+      // it cannot import that module because this runs before the bundle loads.
+      (function () {
+        try {
+          var stored = localStorage.getItem('tv-theme');
+          var mode = stored === 'light' || stored === 'dark' ? stored : 'system';
+          var effective =
+            mode === 'system'
+              ? window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+              : mode;
+          document.documentElement.classList.toggle('dark', effective === 'dark');
+          document.documentElement.style.colorScheme = effective;
+        } catch (e) {
+          /* localStorage/matchMedia unavailable — fall back to the CSS default. */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

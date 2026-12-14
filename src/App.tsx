@@ -3,6 +3,7 @@ import { getShows } from './api/tvmaze';
 import { useAsync } from './hooks/useAsync';
 import { useFavorites } from './hooks/useFavorites';
 import { FavoritesProvider } from './context/FavoritesContext';
+import { ThemeProvider } from './context/ThemeContext';
 import type { Show } from './types/tvmaze';
 import ShowSection from './components/ShowSection';
 import Sidebar from './components/Sidebar';
@@ -10,6 +11,7 @@ import Loader from './components/Loader';
 import ErrorMessage from './components/ErrorMessage';
 import SearchBar, { type SearchMode } from './components/SearchBar';
 import SearchResults from './components/SearchResults';
+import ThemeToggle from './components/ThemeToggle';
 
 const MAX_GENRE_GROUPS = 4;
 
@@ -72,10 +74,11 @@ function Catalog() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <header className="mb-6">
-        <h1 className="text-2xl font-black tracking-tight text-slate-50 sm:text-3xl">
-          TVmaze <span className="text-sky-400">Каталог серіалів</span>
+      <header className="mb-6 flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-black tracking-tight text-fg sm:text-3xl">
+          TVmaze <span className="text-accent">Каталог серіалів</span>
         </h1>
+        <ThemeToggle />
       </header>
 
       <div className="mb-8">
@@ -121,8 +124,10 @@ function Catalog() {
 
 export default function App() {
   return (
-    <FavoritesProvider>
-      <Catalog />
-    </FavoritesProvider>
+    <ThemeProvider>
+      <FavoritesProvider>
+        <Catalog />
+      </FavoritesProvider>
+    </ThemeProvider>
   );
 }

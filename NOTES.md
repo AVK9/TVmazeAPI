@@ -363,3 +363,185 @@ Append a `# Feature 2` section with `## Prompt` (this feature's prompt verbatim)
 3. Report what was checked, what was seen, and anything not verified; include any browser console errors.
 
 What tests do **not** prove: visual layout, the live TVmaze responses, and console errors — all checked manually in the browser (no component test harness exists in this project).
+
+# Feature 3
+
+## Prompt
+
+Фіча 3. Світла і темна тема
+
+Контекст: продовжуємо застосунок із Фіч 1–2 (Vite + React + Tailwind CSS).
+
+Що має бути:
+1. У шапці є перемикач теми з трьома режимами: «Світла», «Темна», «Системна». Системна слідує налаштуванню ОС (prefers-color-scheme) і змінюється на льоту, якщо користувач змінив тему ОС.
+2. Вибір зберігається в localStorage і лишається після перезавантаження сторінки.
+3. Без спалаху світлої теми при завантаженні: тема застосовується маленьким інлайн-скриптом у index.html ще до рендеру React.
+4. Тема реалізована через dark-варіант Tailwind (клас dark на <html>) і CSS-змінні для кольорів (фон, поверхня картки, текст, акцент, рамки). Компоненти не містять жорстко прописаних кольорів.
+5. Встанови властивість color-scheme, щоб скролбари і поля форм теж підлаштовувались під тему.
+6. Обидві теми охоплюють усі частини сторінки: шапку, картки, бічну колонку з розкладом, пошук, пагінацію, індикатори завантаження і повідомлення про помилки.
+7. Контраст тексту в обох темах відповідає WCAG AA. Перемикач доступний з клавіатури і має aria-label. Зміна теми плавна (transition близько 200 мс), але без анімації для prefers-reduced-motion.
+
+Готово, коли:
+- світла тема: світлий фон, темний текст, картки виділені тінню або рамкою;
+- темна тема: темний (не чисто чорний) фон, світлий текст, постери і акцентні кольори добре читаються;
+- системна тема збігається з налаштуванням ОС;
+- після перезавантаження сторінки лишається вибрана тема і немає спалаху іншої теми.
+
+Перевірка:
+- Перевір у браузері кожен режим, перезавантаження сторінки і зміну prefers-color-scheme через DevTools (Rendering → Emulate CSS prefers-color-scheme). Покажи, що перевірив, що побачив і чого не перевірив.
+- Якщо в консолі є помилки, наведи їх.
+
+Порядок роботи:
+- Перед планом спитай мене про все, що незрозуміло.
+- Після затвердження плану спершу створи в NOTES.md розділ «Feature 3» з підрозділами Prompt, Plan changes і Plan.
+- У Prompt встав цей промпт без змін.
+- У Plan changes перелічи українською, що я просив змінити в плані, або напиши None.
+- У Plan встав затверджений план без змін, тільки зроби його заголовки на три рівні нижчими.
+
+## Plan changes
+
+Під час уточнювальних питань перед планом узгоджено:
+- Перемикач — сегментований контроль із трьох кнопок з іконками (сонце / місяць / монітор), активна підсвічена.
+- Токенізувати і статусні кольори (рейтинг, статус, помилка, обране), не лише фон/поверхню/текст/акцент/рамки; у компонентах не лишається жодного жорсткого кольору.
+- Акцент лишається sky, адаптований по темах: темна — sky-400, світла — sky-600 (контраст AA).
+
+(Під час реалізації користувач коротко розглянув варіант прибрати кнопку «Системна» і лишити дві, але відмовився від нього — робимо строго за ТЗ, три режими.)
+
+## Plan
+
+#### Feature 3 — Світла і темна тема
+
+##### Context
+
+Застосунок TVmaze (Vite + React 19 + TypeScript + Tailwind **v4.3.5**) зараз жорстко в темній темі. `src/index.css` задає `color-scheme: dark` і фіксовані `#0b1020` / `#e5e7eb` на `body`. Усі компоненти використовують жорстко прописані класи `slate`/`sky` без `dark:`-варіантів і без CSS-змінних.
+
+Мета Фічі 3: перемикач теми (Світла / Темна / Системна) у шапці, збереження вибору, без спалаху теми при завантаженні, реалізація через клас `dark` на `<html>` + CSS-змінні, повне охоплення всіх частин сторінки, контраст WCAG AA, доступність і плавний перехід (крім `prefers-reduced-motion`).
+
+##### Decisions (узгоджено з користувачем)
+
+1. Перемикач — **сегментований контроль**: три кнопки в ряд з іконками (сонце / місяць / монітор), активна підсвічена.
+2. Токенізувати **і статусні кольори** (рейтинг, статус, помилка, обране), не лише фон/поверхню/текст/акцент/рамки. У компонентах не лишається жодного жорсткого кольору.
+3. Акцент лишається **sky**, адаптований: темна — `sky-400`, світла — `sky-600` (контраст AA).
+4. Default-режим, коли нічого не збережено — **Системна**.
+5. Ключ localStorage — `tv-theme`.
+
+##### Approach
+
+Механізм v4: семантичні кольорові токени через `@theme inline`, що посилаються на CSS-змінні. Значення змінних задаються у `:root` (світла) та `.dark` (темна). Клас `dark` на `<html>` перемикає набір. Компоненти використовують утиліти на кшталт `bg-surface`, `text-fg`, `border-border`, `text-accent` замість `slate`/`sky`. Модифікатори прозорості (`/60`, `/15`) у v4 працюють з токенами через `color-mix`, тож поточний вигляд зберігається.
+
+###### 1. `index.html` — інлайн-скрипт проти спалаху
+
+У `<head>` (перед `<script type="module" src="/src/main.tsx">`) додати синхронний скрипт:
+- прочитати `localStorage.getItem('tv-theme')`; допустимі `light` / `dark` / `system`; за відсутності — `system`;
+- обчислити ефективну тему (`system` → `matchMedia('(prefers-color-scheme: dark)').matches`);
+- `document.documentElement.classList.toggle('dark', effective === 'dark')`;
+- `document.documentElement.style.colorScheme = effective` (світлі/темні скролбари й поля форм).
+
+Обгорнути в `try/catch`, щоб приватний режим із забороненим localStorage не ламав рендер.
+
+###### 2. `src/index.css` — токени, набори тем, перехід
+
+Після `@import "tailwindcss";`:
+- `@custom-variant dark (&:where(.dark, .dark *));` — v4-заміна `darkMode: 'class'`.
+- `@theme inline { … }` — семантичні токени, що посилаються на змінні (генерують утиліти `bg-*`/`text-*`/`border-*`):
+  - `--color-bg`, `--color-surface`, `--color-surface-muted`, `--color-fg`, `--color-fg-muted`, `--color-fg-subtle`, `--color-border`, `--color-border-strong`, `--color-accent`, `--color-success`, `--color-danger`, `--color-rating`, `--color-fav`.
+- `:root { color-scheme: light dark; --bg:…; … }` — **світла** палітра: `--bg` slate-50 `#f8fafc`, `--surface` `#ffffff`, `--surface-muted` slate-100 `#f1f5f9`, `--fg` slate-900 `#0f172a`, `--fg-muted` slate-600 `#475569`, `--fg-subtle` slate-500 `#64748b`, `--border` slate-200 `#e2e8f0`, `--border-strong` slate-300 `#cbd5e1`, `--accent` sky-600 `#0284c7`, `--success` emerald-700 `#047857`, `--danger` red-700 `#b91c1c`, `--rating` amber-600 `#d97706`, `--fav` rose-600 `#e11d48`.
+- `.dark { --bg:#0b1020; --surface:#0f172a; --surface-muted:#1e293b; --fg:#e5e7eb; --fg-muted:#94a3b8; --fg-subtle:#64748b; --border:#334155; --border-strong:#475569; --accent:#38bdf8; --success:#34d399; --danger:#fca5a5; --rating:#fcd34d; --fav:#fb7185; }` — **темна** палітра (поточний вигляд).
+- `body` → `background-color: var(--color-bg); color: var(--color-fg);` (прибрати жорсткі `#0b1020`/`#e5e7eb` і статичний `color-scheme: dark` з `:root`).
+- Плавний перехід: глобальне правило `transition: background-color .2s, border-color .2s, color .2s, fill .2s;` на тематичних елементах, обгорнуте `@media (prefers-reduced-motion: no-preference)` (без анімації для reduced-motion).
+
+Контраст перевірити: усі пари `fg*`/`accent`/`success`/`danger` на `bg`/`surface` ≥ 4.5:1 (AA для звичайного тексту).
+
+###### 3. Контекст теми (за зразком `FavoritesContext` + `useFavorites`)
+
+- `src/context/ThemeContext.tsx` — **новий**. `ThemeProvider`: стан `theme: 'light'|'dark'|'system'` (ініціалізація з localStorage, fallback `system`). Ефект: записує `tv-theme`, обчислює ефективну тему, виставляє клас `dark` і `documentElement.style.colorScheme`. Підписка на `matchMedia('(prefers-color-scheme: dark)')` `change`, активна лише коли `theme === 'system'`, для зміни на льоту. Експортує контекст `{ theme, setTheme }`.
+- `src/hooks/useTheme.ts` — **новий**. Хук доступу до контексту (дзеркало `src/hooks/useFavorites.ts`).
+
+###### 4. `src/components/ThemeToggle.tsx` — **новий** сегментований контроль
+
+- `role="group"` + `aria-label="Перемикач теми"`; три нативні `<button>` (сонце=Світла, місяць=Темна, монітор=Системна).
+- Кожна: `aria-label`, `aria-pressed={theme === value}`, активна з `bg-accent/10 text-accent border-accent`, неактивна з токенами border/fg. Доступ з клавіатури — через нативні кнопки; видиме `focus-visible` кільце (`ring-accent`).
+
+###### 5. `src/App.tsx`
+
+- Обгорнути дерево: `ThemeProvider` зовні `FavoritesProvider` у `App()`.
+- Шапку `<header>` (ряд 75–79) зробити flex-рядком: `<h1>` ліворуч, `<ThemeToggle />` праворуч. Замінити `text-slate-50` → `text-fg`, `text-sky-400` → `text-accent`.
+
+###### 6. Рефакторинг кольорів у компонентах (жодних жорстких кольорів)
+
+Замінити класи `slate`/`sky`/статусні на токени за мапінгом:
+
+| Поточний | Токен |
+|---|---|
+| `bg-slate-900/60` (картки) | `bg-surface/60` |
+| `bg-slate-800` (постер, інпут) | `bg-surface-muted` |
+| `text-slate-50/100` | `text-fg` |
+| `text-slate-400` | `text-fg-muted` |
+| `text-slate-500/600` | `text-fg-subtle` |
+| `border-slate-700/60` | `border-border` |
+| `border-slate-600` | `border-border-strong` |
+| `sky-400` (focus/hover/border), `sky-300` (текст) | `accent` (`border-accent`/`text-accent`) |
+| `bg-sky-500/10–15` | `bg-accent/10` |
+| `amber-300` (рейтинг) | `text-rating` |
+| `emerald-500/20` + `emerald-300` (Running) | `bg-success/20 text-success` |
+| `bg-slate-600/40 text-slate-300` (не-Running) | `bg-surface-muted text-fg-muted` |
+| `red-500/40` + `red-500/10` + `red-200` (помилка) | `border-danger/40 bg-danger/10 text-danger` |
+| `rose-600/90` (обране) | `bg-fav` |
+
+Файли: `src/components/ShowCard.tsx` (+вкладений `Poster`), `SearchBar.tsx`, `ShowSection.tsx`, `Loader.tsx`, `ErrorMessage.tsx`, `ScheduleToday.tsx`, `RecentlyAdded.tsx`, `FavoriteButton.tsx`. `Sidebar.tsx`, `SearchResults.tsx` — кольорів не мають (пропустити). `FavoriteButton` `text-white`/`bg-black/50` на обкладинці постера лишити (оверлей поверх зображення, читається в обох темах).
+
+###### 7. NOTES.md — розділ «Feature 3»
+
+Після затвердження плану додати в кінець `NOTES.md` розділ `# Feature 3` з `## Prompt` (промпт дослівно), `## Plan changes` (3 рішення вище українською), `## Plan` (цей план із заголовками, зсунутими на 3 рівні нижче: `# ` → `#### `, `## ` → `##### `, `### ` → `###### `). За зразком Feature 1/2.
+
+##### Files
+
+Нові: `src/context/ThemeContext.tsx`, `src/hooks/useTheme.ts`, `src/components/ThemeToggle.tsx`.
+Змінені: `index.html`, `src/index.css`, `src/App.tsx`, `src/components/ShowCard.tsx`, `SearchBar.tsx`, `ShowSection.tsx`, `Loader.tsx`, `ErrorMessage.tsx`, `ScheduleToday.tsx`, `RecentlyAdded.tsx`, `FavoriteButton.tsx`, `NOTES.md`.
+
+##### Verification
+
+1. `npx tsc -b` — без помилок типів.
+2. `npm run dev` (порт 5174) — застосунок запускається, консоль чиста.
+3. Браузер (Claude in Chrome), перевірити й показати для кожного:
+   - Світла: світлий фон, темний текст, картки з рамкою/тінню, постери й акценти читаються.
+   - Темна: темний (не чорний) фон, світлий текст, акценти читаються.
+   - Системна: збігається з налаштуванням ОС; зміна `prefers-color-scheme` через DevTools → Rendering → Emulate CSS prefers-color-scheme перемикає тему на льоту.
+   - Перезавантаження сторінки: вибрана тема лишається, спалаху іншої теми немає.
+   - Перемикач доступний з клавіатури (Tab/Enter), має aria-label.
+   - Охоплення: шапка, картки, бічна колонка (розклад), пошук, пагінація, лоадер, помилка — всі тематичні.
+4. Звіт: що перевірено, що побачив, чого не перевірив (напр. автоматична перевірка контрасту WCAG — оцінка візуальна + за формулою, не інструментом); навести помилки консолі, якщо є.
+
+## Implementation notes
+
+- Контраст: виміряні за формулою значення з плану не дотягували до WCAG AA для дрібного тексту, тому скориговано відтінки: світлий акцент sky-600 → **sky-700** (`#0369a1`), світлий рейтинг amber-600 → **amber-700** (`#b45309`), темний `fg-subtle` slate-500 → **#8795ab**. Усі пари тексту тепер ≥ 4.5:1 в обох темах.
+
+## Transition change (after plan)
+
+Користувач попросив ефектніший перехід замість простого 200 мс fade із плану. Реалізовано **круговий розкрив** нової теми з точки кліка на перемикачі (View Transitions API), ~600 мс. Для `prefers-reduced-motion` — миттєво; браузери без підтримки — миттєвий свап + базовий 200 мс fade. Для клавіатури центр анімації = центр кнопки.
+Файли: `ThemeContext.tsx` (`document.startViewTransition` + координати/радіус у CSS-змінних `--vt-*`), `ThemeToggle.tsx` (координати кліка), `index.css` (`@keyframes theme-reveal` з `clip-path: circle()`, під `prefers-reduced-motion: no-preference`).
+
+## Browser check
+
+- Світла і темна теми перевірені з вимкненим розширенням примусового темного режиму: кольори точно збігаються з токенами (темна `bodyBg` = `#0b1020`, світла = `#f8fafc`). Охоплено шапку, картки, бічну колонку, пошук, пагінацію.
+- Системна тема: протестована на льоту (підміною `prefers-color-scheme`, бо панель DevTools недоступна інструментам) — реальний слухач `ThemeContext` перемикає тему без перезавантаження для обох станів ОС.
+- Збереження + без спалаху: після перезавантаження `class="dark"` виставлено інлайн-скриптом ще до React.
+- Консоль без помилок (після фіксу AbortError, див. нижче).
+- Примітка: самого руху анімації скриншотом не впіймати (затримка кадру більша за тривалість переходу) — перевіряється живим кліком.
+
+## Code review
+
+Два прогони `/code-review`.
+
+**Пошук (Feature 2):**
+- `visibleCount` «протікав» між різними запитами (розгорнуте «More shows» лишалось на наступному запиті) — **виправлено**: `key={mode:query}` на секції результатів у `SearchResults.tsx`. Перевірено в браузері (A→14, B, назад A→12).
+- `MIN_PERSON_SCORE` нібито відкидає валідних акторів — **хибне спрацювання**: звірка з живим API (Cranston/Ritchson/Ryan = 0.5, проходять). Лишено.
+- Решта (актор без серіалів → «не знайдено»; `useAsync` setState у рендері; тонкі обгортки/невикористані поля) — незначне/латентне/nit, лишено.
+
+**Тема (Feature 3), глобальний прогін:**
+- Незахищений `matchMedia` у `prefersDark`/`setTheme`/системному слухачі — **виправлено**: обгорнуто в `try/catch`, послідовно з рештою коду.
+- Дублювання логіки теми index.html ↔ ThemeContext — властиве патерну no-flash; додано парні коментарі-синхронізації.
+- Універсальний селектор переходу — свідомий компроміс (плавні теми + hover), лишено.
+- Один `people[0]` при тезках — узгоджене рішення Feature 2, лишено.
+
+**Регресія, знайдена при перевірці:** `AbortError: Transition was skipped` у консолі при швидкому переклацуванні тем (нова View Transition переривала попередню, проміс відхилявся без обробника) — **виправлено**: ковтаю `finished`/`ready` заміненого переходу. Перевірено: швидке клацання — консоль чиста.
