@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Show } from '../types/tvmaze';
 import FavoriteButton from './FavoriteButton';
+import { useShowDetails } from '../hooks/useShowDetails';
 import {
   formatRating,
   formatRuntime,
@@ -35,9 +36,10 @@ function Poster({ src, alt }: { src?: string; alt: string }) {
 export default function ShowCard({ show }: { show: Show }) {
   const summary = stripHtml(show.summary);
   const running = show.status === 'Running';
+  const { openShow } = useShowDetails();
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface/60 shadow-sm transition hover:border-border-strong hover:shadow-lg">
+    <article className="relative flex flex-col overflow-hidden rounded-xl border border-border bg-surface/60 shadow-sm transition hover:border-border-strong hover:shadow-lg focus-within:border-border-strong focus-within:ring-2 focus-within:ring-accent">
       <div className="relative aspect-[2/3] w-full bg-surface-muted">
         <Poster src={show.image?.medium} alt={`Постер: ${show.name}`} />
         <FavoriteButton show={show} />
@@ -94,6 +96,16 @@ export default function ShowCard({ show }: { show: Show }) {
           <p className="text-xs italic text-fg-subtle">Опис відсутній.</p>
         )}
       </div>
+
+      {/* Full-card trigger. A real <button> (free Enter/Space) laid over the
+          card, so the card is not role="button" wrapping interactive children.
+          FavoriteButton sits above it (z-20) and stays independently clickable. */}
+      <button
+        type="button"
+        onClick={() => openShow(show.id)}
+        aria-label={`Детальніше: ${show.name}`}
+        className="absolute inset-0 z-10 cursor-pointer rounded-xl focus:outline-none"
+      />
     </article>
   );
 }

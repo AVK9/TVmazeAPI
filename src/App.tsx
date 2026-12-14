@@ -4,6 +4,7 @@ import { useAsync } from './hooks/useAsync';
 import { useFavorites } from './hooks/useFavorites';
 import { FavoritesProvider } from './context/FavoritesContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { ShowDetailsProvider } from './context/ShowDetailsContext';
 import type { Show } from './types/tvmaze';
 import ShowSection from './components/ShowSection';
 import Sidebar from './components/Sidebar';
@@ -126,7 +127,9 @@ export default function App() {
   return (
     <ThemeProvider>
       <FavoritesProvider>
-        <Catalog />
+        <ShowDetailsProvider>
+          <Catalog />
+        </ShowDetailsProvider>
       </FavoritesProvider>
     </ThemeProvider>
   );
