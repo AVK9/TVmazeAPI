@@ -22,6 +22,7 @@ export default function SearchResults({ query, mode }: SearchResultsProps) {
       {error && <ErrorMessage message={error} />}
       {data && (
         <ShowSection
+          key={`${mode}:${query}`}
           title="Результати пошуку"
           shows={data}
           emptyMessage={`За запитом "${query}" нічого не знайдено`}
