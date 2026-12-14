@@ -1,4 +1,10 @@
-import type { Show, ScheduleItem } from '../types/tvmaze';
+import type {
+  Show,
+  ScheduleItem,
+  SearchShowResult,
+  SearchPersonResult,
+  CastCredit,
+} from '../types/tvmaze';
 
 const BASE = 'https://api.tvmaze.com';
 
@@ -27,6 +33,57 @@ export function getShows(page = 0): Promise<Show[]> {
 /** A single show by id. */
 export function getShowById(id: number): Promise<Show> {
   return request<Show>(`/shows/${id}`);
+}
+
+/** Search shows by title: /search/shows?q=. Returns scored, show-wrapped hits. */
+export function searchShows(query: string): Promise<SearchShowResult[]> {
+  return request<SearchShowResult[]>(`/search/shows?q=${encodeURIComponent(query)}`);
+}
+
+/** Search people (actors) by name: /search/people?q=. Scored, person-wrapped. */
+export function searchPeople(query: string): Promise<SearchPersonResult[]> {
+  return request<SearchPersonResult[]>(`/search/people?q=${encodeURIComponent(query)}`);
+}
+
+/** A person's cast credits with the show embedded on each credit. */
+export function getPersonCastCredits(personId: number): Promise<CastCredit[]> {
+  return request<CastCredit[]>(`/people/${personId}/castcredits?embed=show`);
+}
+
+/** Shows matching a title query, unwrapped to plain `Show[]` for the UI. */
+export async function searchShowsByName(query: string): Promise<Show[]> {
+  const results = await searchShows(query);
+  return results.map((r) => r.show);
+}
+
+/**
+ * Minimum relevance score for the top person match. TVmaze scores an exact
+ * name-token match at 0.5+ (full name = 1.0), while fuzzy/typo matches stay
+ * below ~0.2. The threshold rejects weak top matches so a mistyped name shows
+ * "nothing found" instead of an unrelated actor's shows.
+ */
+const MIN_PERSON_SCORE = 0.5;
+
+/**
+ * Shows of the best-matching actor for a name query. Takes the top-scored
+ * person (/search/people is score-sorted) if it clears MIN_PERSON_SCORE, then
+ * their cast credits, deduped by show id since one actor can have several
+ * credits in the same show.
+ */
+export async function searchShowsByActor(query: string): Promise<Show[]> {
+  const top = (await searchPeople(query))[0];
+  if (!top || top.score < MIN_PERSON_SCORE) return [];
+  const credits = await getPersonCastCredits(top.person.id);
+  const seen = new Set<number>();
+  const shows: Show[] = [];
+  for (const c of credits) {
+    const show = c._embedded?.show;
+    if (show && !seen.has(show.id)) {
+      seen.add(show.id);
+      shows.push(show);
+    }
+  }
+  return shows;
 }
 
 /** Local calendar date as "YYYY-MM-DD" (not UTC, to avoid an off-by-one day). */

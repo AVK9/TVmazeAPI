@@ -170,3 +170,196 @@ src/components/{Loader,ErrorMessage,FavoriteButton,ShowCard,ShowSection,Sidebar,
 - Після правок відкрив знову при вікні 400px — побачив мобільний рендер в одну колонку, без рядка-легенди і без блоку «Улюблені».
 - Через JS клікнув сердечко без улюблених — розділ «Улюблені» з'явився зверху; прибрав — зник (у localStorage 1 → 0).
 - Через JS натиснув «More shows» у «Популярні» — карток стало 24 замість 12.
+
+# Feature 2
+
+## Prompt
+
+Фіча 2. Пошук
+
+Контекст: продовжуємо застосунок із Фічі 1 (Vite + React + Tailwind CSS, TVmaze API: https://www.tvmaze.com/api).
+
+Що має бути:
+1. Над каталогом є поле пошуку з перемикачем режиму:
+   - «За назвою серіалу»: ендпоінт /search/shows?q=;
+   - «За актором або героєм»: ендпоінт /search/people?q=, далі серіали цієї людини через /people/:id/castcredits?embed=show.
+   Переглянь документацію і, якщо є інші корисні варіанти пошуку, запропонуй їх у питаннях перед планом.
+2. Запит відправляється із затримкою (debounce близько 400 мс) або після Enter. Порожнє поле повертає звичайний каталог.
+3. Після введення запиту лишаються тільки картки, які йому відповідають. Картки результатів мають той самий вигляд, що й у каталозі, і кнопка «В улюблене» працює.
+4. Під час пошуку видно індикатор завантаження. Якщо запит не вдався, з'являється повідомлення про помилку.
+5. Коли нічого не знайдено, сторінка показує повідомлення: «За запитом "<запит>" нічого не знайдено».
+6. Для запитів до API використай наявну функцію запиту з модуля роботи з API, створеного у Фічі 1. Не дублюй fetch-логіку.
+7. Поле пошуку адаптивне і зручне на мобільних.
+
+Готово, коли:
+- пошук за назвою і за актором повертає відповідні картки;
+- на запит без результатів показується повідомлення, що нічого не знайдено;
+- очищення поля повертає каталог.
+
+Перевірка:
+- Перевір результат у браузері: пошук за назвою (наприклад «Reacher»), за актором (наприклад «Alan Ritchson»), запит без результатів і очищення поля. Покажи, що перевірив, що побачив і чого не перевірив.
+- Якщо в консолі є помилки, наведи їх.
+
+Порядок роботи:
+- Перед планом спитай мене про все, що незрозуміло.
+- Після затвердження плану спершу створи в NOTES.md розділ «Feature 2» з підрозділами Prompt, Plan changes і Plan.
+- У Prompt встав цей промпт без змін.
+- У Plan changes перелічи українською, що я просив змінити в плані, або напиши None.
+- У Plan встав затверджений план без змін, тільки зроби його заголовки на три рівні нижчими.
+
+## Plan changes
+
+- Режим «за актором/героєм»: беремо найкращий збіг (`people[0]`) із `/search/people`, бо ендпоінт повертає кілька людей, відсортованих за score.
+- Перемикач підписано «За актором» (не «актором або героєм»): TVmaze `/search/people` шукає тільки за іменем актора, пошуку за іменем персонажа немає. Імена персонажів лишаються на картці як довідка, але пошук по них не ведемо.
+- Лишаємо рівно два режими (за назвою, за актором) — без додаткового пошуку за жанром.
+
+## Plan
+
+#### Feature 2 — Search
+
+##### Context
+
+Feature 1 built a TVmaze series catalog (Vite + React + TypeScript + Tailwind v4). It loads `/shows?page=0` once and renders derived sections (Популярні, Свіжі, by genre, Улюблені) through a shared `ShowSection` grid of `ShowCard`s, each with a working `FavoriteButton`. There is no search.
+
+Feature 2 adds a search field above the catalog with a mode toggle:
+- **За назвою серіалу** → `/search/shows?q=` → `[{ score, show }]`.
+- **За актором** → `/search/people?q=` → take the top-scored person → `/people/:id/castcredits?embed=show` → that person's shows (deduped).
+
+A query replaces the catalog with matching cards; clearing the field restores the catalog. Loading, error, and "nothing found" states are shown. All network calls reuse the existing `request<T>` helper — no duplicated fetch logic.
+
+##### Decisions (confirmed with user)
+
+- **People search returns many people → use the top-scored match** (`/search/people` is score-sorted; take `people[0]`). Matches the prompt's "серіали цієї людини".
+- **Toggle labelled «За актором»**, not "актором або героєм": TVmaze `/search/people` matches person (actor) names only; it has no character-name search. Character names still appear on cards as reference (already rendered by `ShowCard`); we do not search by them.
+- **Only two modes** (by title, by actor) — exactly the TZ scope. No genre mode.
+- Reuse `useAsync`, `Loader`, `ErrorMessage`, `ShowSection`, `ShowCard`, `FavoriteButton` as-is. No changes to favorites or `FavoritesProvider` (it already wraps `Catalog`, so result-card hearts stay in sync by `show.id`).
+
+##### Approach
+
+Keep all state in the existing `Catalog` component (`src/App.tsx`). Render the search bar always, under the `<header>`. When the committed query is empty, render the current catalog sections; when non-empty, render a `SearchResults` subtree instead. Debounce is 400 ms; Enter commits immediately.
+
+###### 1. API module — `src/api/tvmaze.ts`
+
+Add thin wrappers that reuse the private `request<T>` helper (zero new fetch/error code):
+
+```ts
+export function searchShows(query: string): Promise<SearchShowResult[]> {
+  return request<SearchShowResult[]>(`/search/shows?q=${encodeURIComponent(query)}`);
+}
+export function searchPeople(query: string): Promise<SearchPersonResult[]> {
+  return request<SearchPersonResult[]>(`/search/people?q=${encodeURIComponent(query)}`);
+}
+export function getPersonCastCredits(personId: number): Promise<CastCredit[]> {
+  return request<CastCredit[]>(`/people/${personId}/castcredits?embed=show`);
+}
+```
+
+Add two composites that return `Promise<Show[]>` (so the UI only ever deals with `Show[]`):
+
+```ts
+export async function searchShowsByName(query: string): Promise<Show[]> {
+  const results = await searchShows(query);
+  return results.map((r) => r.show);
+}
+
+export async function searchShowsByActor(query: string): Promise<Show[]> {
+  const people = await searchPeople(query);
+  if (people.length === 0) return [];
+  const credits = await getPersonCastCredits(people[0].person.id);
+  const seen = new Set<number>();
+  const shows: Show[] = [];
+  for (const c of credits) {
+    const show = c._embedded?.show;
+    if (show && !seen.has(show.id)) { seen.add(show.id); shows.push(show); }
+  }
+  return shows;
+}
+```
+
+Dedupe is needed because one actor can have several credits in the same show.
+
+###### 2. Types — `src/types/tvmaze.ts`
+
+Add (reusing existing `Show` / `ImageSet`):
+
+```ts
+export interface SearchShowResult { score: number; show: Show; }
+export interface Person { id: number; name: string; image: ImageSet | null; }
+export interface SearchPersonResult { score: number; person: Person; }
+export interface CastCredit { _embedded?: { show?: Show }; }
+```
+
+###### 3. Search bar — new `src/components/SearchBar.tsx`
+
+Presentational, controlled. Props: `value`, `onChange(value)`, `mode`, `onModeChange(mode)`, `onSubmit()` (Enter / form submit), plus optional `onClear`.
+
+- One `<form>` (Enter submits, `preventDefault`) with a single `<input>` and a two-button segmented toggle (`За назвою` / `За актором`).
+- A clear (✕) button inside the field when non-empty → sets value to `''`.
+- Tailwind tokens matching the existing dark theme: `rounded-lg border border-slate-600/70 bg-slate-800 px-4 py-2 text-slate-100 placeholder:text-slate-500 focus:border-sky-400 focus:outline-none`. Active toggle button uses the `sky` accent. Layout stacks on mobile (`flex-col sm:flex-row`), full width.
+- Accessibility: `<label>`/`aria-label` on the input, `aria-pressed` on toggle buttons.
+
+`mode` is typed `type SearchMode = 'name' | 'actor';` (define in SearchBar or types).
+
+###### 4. Results — new `src/components/SearchResults.tsx`
+
+Mounted only when the committed query is non-empty. Owns its own fetch via the shared hook:
+
+```ts
+const { data, loading, error } = useAsync(
+  () => (mode === 'actor' ? searchShowsByActor(query) : searchShowsByName(query)),
+  [query, mode],
+);
+```
+
+Render:
+- `loading` → `<Loader label="Пошук…" />`
+- `error` → `<ErrorMessage message={error} />`
+- `data` → `<ShowSection title="Результати пошуку" shows={data} emptyMessage={`За запитом "${query}" нічого не знайдено`} />`
+
+`useAsync` is already race-safe (its `active` flag ignores stale responses), so fast typing across the debounce is safe.
+
+###### 5. Wiring — `src/App.tsx` (`Catalog`)
+
+Add state and debounce in `Catalog`:
+
+```ts
+const [mode, setMode] = useState<SearchMode>('name');
+const [input, setInput] = useState('');
+const [query, setQuery] = useState('');
+
+useEffect(() => {
+  const id = setTimeout(() => setQuery(input.trim()), 400);
+  return () => clearTimeout(id);
+}, [input]);
+```
+
+- Enter/submit → `setQuery(input.trim())` immediately.
+- Render `<SearchBar>` right after `<header>`, inside the same `max-w-7xl` wrapper so it spans above `<main>`.
+- In `<main>`: `query ? <SearchResults query={query} mode={mode} /> : <existing catalog sections>`. The catalog's `getShows`/`useMemo` keep running in the background; clearing the field re-shows them with no refetch cost. Sidebar stays as-is.
+
+##### Files
+
+- `src/api/tvmaze.ts` — add `searchShows`, `searchPeople`, `getPersonCastCredits`, `searchShowsByName`, `searchShowsByActor` (reuse `request<T>`).
+- `src/types/tvmaze.ts` — add `SearchShowResult`, `Person`, `SearchPersonResult`, `CastCredit`.
+- `src/components/SearchBar.tsx` — new (input + mode toggle + clear).
+- `src/components/SearchResults.tsx` — new (useAsync + Loader/ErrorMessage/ShowSection).
+- `src/App.tsx` — add search state + debounce in `Catalog`, render SearchBar and conditional SearchResults.
+
+No changes to favorites, `ShowCard`, `ShowSection`, `Loader`, `ErrorMessage`, or the provider tree.
+
+##### NOTES.md (after plan approval, before coding)
+
+Append a `# Feature 2` section with `## Prompt` (this feature's prompt verbatim), `## Plan changes` (the three confirmed decisions, in Ukrainian), and `## Plan` (this plan verbatim, headings shifted three levels lower). Follows the Feature 1 convention already in `NOTES.md`.
+
+##### Verification
+
+1. `npm run build` (or `npx tsc --noEmit`) + `npm run lint` — must pass (project is TypeScript + ESLint).
+2. Start dev server (`npm run dev`, port 5174) and check in the browser:
+   - **By title** "Reacher" → matching show cards appear; favorite heart toggles and persists.
+   - **By actor** "Alan Ritchson" → his shows appear (deduped); hearts work.
+   - **No results** (e.g. "zzzzzzzz") → message «За запитом "zzzzzzzz" нічого не знайдено».
+   - **Clear the field** → catalog sections return.
+   - Loading spinner visible during each search; mobile width — bar stacks and stays usable.
+3. Report what was checked, what was seen, and anything not verified; include any browser console errors.
+
+What tests do **not** prove: visual layout, the live TVmaze responses, and console errors — all checked manually in the browser (no component test harness exists in this project).
